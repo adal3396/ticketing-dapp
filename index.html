@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Decentralized Event Ticketing</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.min.js"></script>
+  <style>
+    body { font-family: Arial; padding: 20px; background: #f4f4f4; }
+    input, button { padding: 8px; margin: 5px; }
+    .section { background: white; padding: 15px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body>
+
+<h2>🎟 Decentralized Event Ticketing</h2>
+
+<div class="section">
+  <button onclick="connectWallet()">Connect Wallet</button>
+  <p id="walletAddress">Not connected</p>
+</div>
+
+<div class="section">
+  <h3>Create Event</h3>
+  <input id="eventName" placeholder="Event Name"><br>
+  <input id="eventDate" type="datetime-local"><br>
+  <input id="ticketPrice" placeholder="Price (in ETH)"><br>
+  <input id="ticketCount" placeholder="No. of Tickets"><br>
+  <button onclick="createEvent()">Create Event</button>
+</div>
+
+<div class="section">
+  <h3>Buy Ticket</h3>
+  <input id="buyEventId" placeholder="Event ID"><br>
+  <input id="buyQuantity" placeholder="Quantity"><br>
+  <button onclick="buyTicket()">Buy Ticket</button>
+</div>
+
+<div class="section">
+  <h3>Check My Tickets</h3>
+  <input id="checkEventId" placeholder="Event ID"><br>
+  <button onclick="getMyTickets()">Check</button>
+  <p id="myTickets"></p>
+</div>
+
+<div class="section">
+  <h3>Withdraw Funds</h3>
+  <input id="withdrawEventId" placeholder="Event ID"><br>
+  <button onclick="withdraw()">Withdraw</button>
+</div>
+
+<script>
+  let provider;
+  let signer;
+  let contract;
+
+  const contractAddress = "PASTE_YOUR_DEPLOYED_CONTRACT_ADDRESS_HERE";
+  const contractABI = [
+    // Only necessary function signatures
+    "function createEvent(string memory name, uint date, uint price, uint ticketCount) external",
+    "function buyTicket(uint eventId, uint quantity) external payable",
+    "function getMyTickets(uint eventId) external view returns (uint)",
+    "function withdrawFunds(uint eventId) external",
+  ];
+
+  async function connectWallet() {
+    if (window.ethereum) {
+      provider = new ethers.providers.Web3Provider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+      signer = provider.getSigner();
+      const address = await signer.getAddress();
+      document.getElementById("walletAddress").innerText = "Connected: " + address;
+      contract = new ethers.Contract(contractAddress, contractABI, signer);
+    } else {
+      alert("MetaMask not detected!");
+    }
+  }
+
+  async function createEvent() {
+    const name = document.getElementById("eventName").value;
+    const dateInput = document.getElementById("eventDate").value;
+    const price = ethers.utils.parseEther(document.getElementById("ticketPrice").value);
+    const count = document.getElementById("ticketCount").value;
+
+    const timestamp = Math.floor(new Date(dateInput).getTime() / 1000);
+    const tx = await contract.createEvent(name, timestamp, price, count);
+    await tx.wait();
+    alert("Event created!");
+  }
+
+  async function buyTicket() {
+    const id = document.getElementById("buyEventId").value;
+    const quantity = document.getElementById("buyQuantity").value;
+    const event = await contract.events(id);
+    const pricePerTicket = event.price;
+    const totalPrice = pricePerTicket.mul(quantity);
+    const tx = await contract.buyTicket(id, quantity, { value: totalPrice });
+    await tx.wait();
+    alert("Tickets purchased!");
+  }
+
+  async function getMyTickets() {
+    const id = document.getElementById("checkEventId").value;
+    const tickets = await contract.getMyTickets(id);
+    document.getElementById("myTickets").innerText = "You own " + tickets + " ticket(s)";
+  }
+
+  async function withdraw() {
+    const id = document.getElementById("withdrawEventId").value;
+    const tx = await contract.withdrawFunds(id);
+    await tx.wait();
+    alert("Funds withdrawn!");
+  }
+</script>
+
+</body>
+</html>
